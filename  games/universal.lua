@@ -130,4 +130,48 @@ local infBtn = makeBtn(3, "♾️ InfJump: OFF")
 infBtn.Activated:Connect(function()
     state.infJump = not state.infJump
     infBtn.Text = "♾️ InfJump: " .. (state.infJump and "ON" or "OFF")
-    infBtn.BackgroundColor3 =
+    infBtn.BackgroundColor3 = state.infJump and RED or CARD
+end)
+
+local flyBtn = makeBtn(4, "🕊️ Fly: OFF")
+flyBtn.Activated:Connect(function()
+    state.fly = not state.fly
+    flyBtn.Text = "🕊️ Fly: " .. (state.fly and "ON" or "OFF")
+    flyBtn.BackgroundColor3 = state.fly and RED or CARD
+    if state.fly then startFly() else stopFly() end
+end)
+
+local espBtn = makeBtn(5, "👁️ ESP: OFF")
+espBtn.Activated:Connect(function()
+    state.esp = not state.esp
+    espBtn.Text = "👁️ ESP: " .. (state.esp and "ON" or "OFF")
+    espBtn.BackgroundColor3 = state.esp and RED or CARD
+    applyEsp()
+end)
+
+local afkBtn = makeBtn(6, "💤 Anti-AFK: OFF")
+afkBtn.Activated:Connect(function()
+    state.antiAfk = not state.antiAfk
+    afkBtn.Text = "💤 Anti-AFK: " .. (state.antiAfk and "ON" or "OFF")
+    afkBtn.BackgroundColor3 = state.antiAfk and RED or CARD
+    if state.antiAfk then startAntiAfk() else stopAntiAfk() end
+end)
+
+local tpBtn = makeBtn(7, "🎯 TP to Nearest")
+tpBtn.Activated:Connect(function()
+    local nearest, nearestDist = nil, math.huge
+    local myChar = player.Character; if not myChar then return end
+    local myHrp = myChar:FindFirstChild("HumanoidRootPart"); if not myHrp then return end
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= player and p.Character then
+            local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                local d = (hrp.Position - myHrp.Position).Magnitude
+                if d < nearestDist then nearestDist = d; nearest = hrp end
+            end
+        end
+    end
+    if nearest then myHrp.CFrame = nearest.CFrame * CFrame.new(0, 0, 3) end
+end)
+
+print("⚡ Universal loaded")
