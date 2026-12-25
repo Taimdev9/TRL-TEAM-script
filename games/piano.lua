@@ -1,18 +1,18 @@
--- Auto Piano — Red/Black/White (Hub version)
-local VirtualInputManager = game:GetService("VirtualInputManager")
-local playerGui = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+-- Auto Piano — TRL Hub v4.0 embedded
+local VIM = game:GetService("VirtualInputManager")
 local Players = game:GetService("Players")
 
+local hub = _G.TRLHub
+if not hub or not hub.content then
+    warn("[TRL Hub] Piano requires TRL Hub v4.0"); return
+end
+
 local RED = Color3.fromRGB(255, 20, 60)
-local RED_GLOW = Color3.fromRGB(255, 80, 120)
 local BG = Color3.fromRGB(8, 8, 10)
 local CARD = Color3.fromRGB(15, 15, 18)
 local WHITE = Color3.fromRGB(255, 255, 255)
 local DIM = Color3.fromRGB(180, 180, 190)
 
-if playerGui:FindFirstChild("TRLPiano") then playerGui.TRLPiano:Destroy() end
-
--- ========== SONGS ==========
 local songs = {
     { name = "Golden Hour", data = [==[
 [id][pf][sh][pj][sh][pf][id][pf][sh][pj][sh][pf]
@@ -333,7 +333,7 @@ s s [sr] [wr] a r [wr]
 [uo0] [o80] [psw] [a8w] 
 [yI9] [I9] [ofe] [pd9e] 
 [uoe] [ya5e] [oje] [Gp5e] 
-h [pr] [o0r] [0y] [o0y] 
+h [pr] [o0r] [0y] [0y] 
 [uw8] [ow] [se8] [ar]
 [yQ9] [IQ] [fw9] [de] 
 [I05] [a9] [jw5] [Ge] h 
@@ -781,7 +781,6 @@ j - [hk], [6sl] [sl] [etusl] - [etusl] -
 
 local currentSong = 1
 
--- ========== PARSER ==========
 local function parseSong(data)
     local evts = {}
     local i, n = 1, #data
@@ -823,7 +822,6 @@ end
 
 local events = parseSong(songs[currentSong].data)
 
--- ========== KEY MAP ==========
 local keyMap = {
     a = Enum.KeyCode.A, b = Enum.KeyCode.B, c = Enum.KeyCode.C,
     d = Enum.KeyCode.D, e = Enum.KeyCode.E, f = Enum.KeyCode.F,
@@ -857,7 +855,6 @@ local function resolveChar(ch)
     return kc, false
 end
 
--- ========== PLAYBACK ==========
 local playing = false
 local paused = false
 local speed = 1.0
@@ -869,9 +866,9 @@ local function playChord(chars)
         if kc then
             if needsShift ~= shiftHeld then
                 shiftHeld = needsShift
-                VirtualInputManager:SendKeyEvent(shiftHeld, Enum.KeyCode.LeftShift, false, game)
+                VIM:SendKeyEvent(shiftHeld, Enum.KeyCode.LeftShift, false, game)
             end
-            VirtualInputManager:SendKeyEvent(true, kc, false, game)
+            VIM:SendKeyEvent(true, kc, false, game)
         end
     end
     task.wait(0.04)
@@ -881,13 +878,13 @@ local function playChord(chars)
         if kc then
             if needsShift ~= shiftHeld then
                 shiftHeld = needsShift
-                VirtualInputManager:SendKeyEvent(shiftHeld, Enum.KeyCode.LeftShift, false, game)
+                VIM:SendKeyEvent(shiftHeld, Enum.KeyCode.LeftShift, false, game)
             end
-            VirtualInputManager:SendKeyEvent(false, kc, false, game)
+            VIM:SendKeyEvent(false, kc, false, game)
         end
     end
     if shiftHeld then
-        VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.LeftShift, false, game)
+        VIM:SendKeyEvent(false, Enum.KeyCode.LeftShift, false, game)
     end
 end
 
@@ -895,12 +892,15 @@ local function play()
     playing = true
     local idx = 1
     while playing and idx <= #events do
+        if hub.kill then break end
         while paused and playing do task.wait(0.1) end
         if not playing then break end
+        if hub.kill then break end
         local ev = events[idx]
         if not ev then break end
         task.wait(ev.delay / speed)
         if not playing then break end
+        if hub.kill then break end
         if #ev.chars > 0 then playChord(ev.chars) end
         idx = idx + 1
     end
@@ -908,58 +908,43 @@ local function play()
     paused = false
 end
 
--- ========== GUI ==========
-local gui = Instance.new("ScreenGui")
-gui.Name = "TRLPiano"
-gui.ResetOnSpawn = false
-gui.IgnoreGuiInset = true
-gui.DisplayOrder = 999999
-gui.Parent = playerGui
-
+-- GUI
 local frame = Instance.new("Frame")
-frame.Size = UDim2.new(0, 240, 0, 360)
-frame.Position = UDim2.new(0.5, -120, 0.5, -180)
+frame.Size = UDim2.new(1, 0, 1, 0)
 frame.BackgroundColor3 = BG
 frame.BorderSizePixel = 0
-frame.Active = true
-frame.Draggable = true
-frame.Parent = gui
-local corner = Instance.new("UICorner"); corner.CornerRadius = UDim.new(0, 14); corner.Parent = frame
-local stroke = Instance.new("UIStroke"); stroke.Color = RED; stroke.Thickness = 1.5; stroke.Transparency = 0.2; stroke.Parent = frame
-local glow = Instance.new("UIStroke"); glow.Color = RED_GLOW; glow.Thickness = 5; glow.Transparency = 0.85; glow.Parent = frame
+frame.Parent = hub.content
 
--- Header
-local header = Instance.new("Frame")
-header.Size = UDim2.new(1, 0, 0, 34)
-header.BackgroundColor3 = CARD
-header.BorderSizePixel = 0
-header.Parent = frame
-local hc = Instance.new("UICorner"); hc.CornerRadius = UDim.new(0, 14); hc.Parent = header
-local hcover = Instance.new("Frame"); hcover.Size = UDim2.new(1, 0, 0, 12); hcover.Position = UDim2.new(0, 0, 1, -12); hcover.BackgroundColor3 = CARD; hcover.BorderSizePixel = 0; hcover.Parent = header
+local function mkBtn(pos, size, txt, color)
+    local b = Instance.new("TextButton")
+    b.Position = pos
+    b.Size = size
+    b.BackgroundColor3 = color or CARD
+    b.Text = txt
+    b.TextColor3 = WHITE
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 13
+    b.Active = true
+    b.BorderSizePixel = 0
+    b.Parent = frame
+    local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 8); c.Parent = b
+    local s = Instance.new("UIStroke"); s.Color = RED; s.Thickness = 1.2; s.Transparency = 0.4; s.Parent = b
+    return b
+end
 
-local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -40, 1, 0); title.Position = UDim2.new(0, 10, 0, 0); title.BackgroundTransparency = 1
-title.Text = "🎹 Piano"; title.TextColor3 = WHITE; title.Font = Enum.Font.GothamBold; title.TextSize = 13; title.TextXAlignment = Enum.TextXAlignment.Left; title.Parent = header
-
-local closeBtn = Instance.new("TextButton")
-closeBtn.Size = UDim2.new(0, 22, 0, 22); closeBtn.Position = UDim2.new(1, -28, 0.5, -11)
-closeBtn.BackgroundColor3 = RED; closeBtn.Text = "×"; closeBtn.TextColor3 = WHITE; closeBtn.Font = Enum.Font.GothamBold; closeBtn.TextSize = 13; closeBtn.Active = true; closeBtn.BorderSizePixel = 0; closeBtn.Parent = header
-local cbc = Instance.new("UICorner"); cbc.CornerRadius = UDim.new(0, 5); cbc.Parent = closeBtn
-closeBtn.Activated:Connect(function() playing = false; paused = false; gui:Destroy() end)
-
--- Song selector
-local songBtn = Instance.new("TextButton")
-songBtn.Size = UDim2.new(1, -16, 0, 32); songBtn.Position = UDim2.new(0, 8, 0, 42)
-songBtn.BackgroundColor3 = CARD; songBtn.Text = "🎵 " .. songs[currentSong].name .. " ▼"; songBtn.TextColor3 = WHITE
-songBtn.Font = Enum.Font.GothamBold; songBtn.TextSize = 11; songBtn.Active = true; songBtn.BorderSizePixel = 0; songBtn.Parent = frame
-local sbc = Instance.new("UICorner"); sbc.CornerRadius = UDim.new(0, 8); sbc.Parent = songBtn
-local sbs = Instance.new("UIStroke"); sbs.Color = RED; sbs.Thickness = 1; sbs.Transparency = 0.4; sbs.Parent = songBtn
+local songBtn = mkBtn(UDim2.new(0, 4, 0, 4), UDim2.new(1, -8, 0, 28), songs[currentSong].name .. " ▼")
 
 local dropdown = Instance.new("ScrollingFrame")
-dropdown.Size = UDim2.new(1, -16, 0, 190); dropdown.Position = UDim2.new(0, 8, 0, 78)
-dropdown.BackgroundColor3 = Color3.fromRGB(20, 20, 25); dropdown.BorderSizePixel = 0; dropdown.Visible = false
-dropdown.ZIndex = 10; dropdown.ScrollBarThickness = 4; dropdown.ScrollBarImageColor3 = RED
-dropdown.CanvasSize = UDim2.new(0, 0, 0, #songs * 24 + 10); dropdown.Parent = frame
+dropdown.Size = UDim2.new(1, -8, 0, 150)
+dropdown.Position = UDim2.new(0, 4, 0, 34)
+dropdown.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+dropdown.BorderSizePixel = 0
+dropdown.Visible = false
+dropdown.ZIndex = 20
+dropdown.ScrollBarThickness = 4
+dropdown.ScrollBarImageColor3 = RED
+dropdown.CanvasSize = UDim2.new(0, 0, 0, #songs * 24 + 10)
+dropdown.Parent = frame
 local ddc = Instance.new("UICorner"); ddc.CornerRadius = UDim.new(0, 8); ddc.Parent = dropdown
 local dds = Instance.new("UIStroke"); dds.Color = RED; dds.Thickness = 1; dds.Transparency = 0.3; dds.Parent = dropdown
 
@@ -971,132 +956,100 @@ local function refreshSongButtons()
 end
 
 for i, song in ipairs(songs) do
-    local optBtn = Instance.new("TextButton")
-    optBtn.Size = UDim2.new(1, -8, 0, 22); optBtn.Position = UDim2.new(0, 4, 0, 4 + (i-1)*24)
-    optBtn.BackgroundColor3 = CARD; optBtn.Text = "  " .. song.name; optBtn.TextColor3 = WHITE
-    optBtn.Font = Enum.Font.Gotham; optBtn.TextSize = 11; optBtn.TextXAlignment = Enum.TextXAlignment.Left
-    optBtn.Active = true; optBtn.BorderSizePixel = 0; optBtn.ZIndex = 11; optBtn.Parent = dropdown
-    local oc = Instance.new("UICorner"); oc.CornerRadius = UDim.new(0, 4); oc.Parent = optBtn
-    songButtons[i] = optBtn
+    local opt = Instance.new("TextButton")
+    opt.Size = UDim2.new(1, -8, 0, 22)
+    opt.Position = UDim2.new(0, 4, 0, 4 + (i-1)*24)
+    opt.BackgroundColor3 = CARD
+    opt.Text = "  " .. song.name
+    opt.TextColor3 = WHITE
+    opt.Font = Enum.Font.Gotham
+    opt.TextSize = 11
+    opt.TextXAlignment = Enum.TextXAlignment.Left
+    opt.Active = true
+    opt.BorderSizePixel = 0
+    opt.ZIndex = 21
+    opt.Parent = dropdown
+    local oc = Instance.new("UICorner"); oc.CornerRadius = UDim.new(0, 4); oc.Parent = opt
+    songButtons[i] = opt
 
-    optBtn.Activated:Connect(function()
+    opt.Activated:Connect(function()
         if playing then playing = false; paused = false end
         currentSong = i
         events = parseSong(songs[i].data)
-        songBtn.Text = "🎵 " .. songs[i].name .. " ▼"
+        songBtn.Text = songs[i].name .. " ▼"
         dropdown.Visible = false
         refreshSongButtons()
-        if statusLabel then statusLabel.Text = "✓ " .. songs[i].name .. " (" .. #events .. " notes)" end
-        if pauseBtn then pauseBtn.Text = "⏸ Pause" end
+        statusLabel.Text = songs[i].name .. " (" .. #events .. " notes)"
+        pauseBtn.Text = "Pause"
     end)
 end
 refreshSongButtons()
+
 songBtn.Activated:Connect(function() dropdown.Visible = not dropdown.Visible end)
 
--- Play/Stop
-local playBtn = Instance.new("TextButton")
-playBtn.Size = UDim2.new(0.48, -3, 0, 40); playBtn.Position = UDim2.new(0, 8, 0, 78)
-playBtn.BackgroundColor3 = CARD; playBtn.Text = "▶ Play"; playBtn.TextColor3 = WHITE
-playBtn.Font = Enum.Font.GothamBold; playBtn.TextSize = 13; playBtn.Active = true; playBtn.BorderSizePixel = 0; playBtn.Parent = frame
-local pc = Instance.new("UICorner"); pc.CornerRadius = UDim.new(0, 8); pc.Parent = playBtn
-local ps = Instance.new("UIStroke"); ps.Color = RED; ps.Thickness = 1.5; ps.Transparency = 0.3; ps.Parent = playBtn
-
-local stopBtn = Instance.new("TextButton")
-stopBtn.Size = UDim2.new(0.48, -3, 0, 40); stopBtn.Position = UDim2.new(0.52, 0, 0, 78)
-stopBtn.BackgroundColor3 = RED; stopBtn.Text = "⏹ Stop"; stopBtn.TextColor3 = WHITE
-stopBtn.Font = Enum.Font.GothamBold; stopBtn.TextSize = 13; stopBtn.Active = true; stopBtn.BorderSizePixel = 0; stopBtn.Parent = frame
-local sc = Instance.new("UICorner"); sc.CornerRadius = UDim.new(0, 8); sc.Parent = stopBtn
-
--- Pause/Speed
-local pauseBtn = Instance.new("TextButton")
-pauseBtn.Size = UDim2.new(0.64, -3, 0, 34); pauseBtn.Position = UDim2.new(0, 8, 0, 126)
-pauseBtn.BackgroundColor3 = CARD; pauseBtn.Text = "⏸ Pause"; pauseBtn.TextColor3 = WHITE
-pauseBtn.Font = Enum.Font.GothamBold; pauseBtn.TextSize = 12; pauseBtn.Active = true; pauseBtn.BorderSizePixel = 0; pauseBtn.Parent = frame
-local puc = Instance.new("UICorner"); puc.CornerRadius = UDim.new(0, 8); puc.Parent = pauseBtn
-local pus = Instance.new("UIStroke"); pus.Color = RED; pus.Thickness = 1; pus.Transparency = 0.4; pus.Parent = pauseBtn
-
-local speedBtn = Instance.new("TextButton")
-speedBtn.Size = UDim2.new(0.34, -3, 0, 34); speedBtn.Position = UDim2.new(0.66, 0, 0, 126)
-speedBtn.BackgroundColor3 = CARD; speedBtn.Text = "1.0x"; speedBtn.TextColor3 = WHITE
-speedBtn.Font = Enum.Font.GothamBold; speedBtn.TextSize = 11; speedBtn.Active = true; speedBtn.BorderSizePixel = 0; speedBtn.Parent = frame
-local sbcc = Instance.new("UICorner"); sbcc.CornerRadius = UDim.new(0, 8); sbcc.Parent = speedBtn
-local sbcs = Instance.new("UIStroke"); sbcs.Color = RED; sbcs.Thickness = 1; sbcs.Transparency = 0.4; sbcs.Parent = speedBtn
+local playBtn = mkBtn(UDim2.new(0, 4, 0, 38), UDim2.new(0.24, -6, 0, 38), "Play")
+local stopBtn = mkBtn(UDim2.new(0.24, 2, 0, 38), UDim2.new(0.24, -6, 0, 38), "Stop", RED)
+local pauseBtn = mkBtn(UDim2.new(0.48, 0, 0, 38), UDim2.new(0.30, -6, 0, 38), "Pause")
+local speedBtn = mkBtn(UDim2.new(0.78, 0, 0, 38), UDim2.new(0.22, -4, 0, 38), "1.0x")
 
 local statusLabel = Instance.new("TextLabel")
-statusLabel.Size = UDim2.new(1, -16, 0, 20); statusLabel.Position = UDim2.new(0, 8, 0, 168)
-statusLabel.BackgroundTransparency = 1; statusLabel.Text = "Ready (" .. #events .. " notes)"
-statusLabel.TextColor3 = DIM; statusLabel.Font = Enum.Font.Gotham; statusLabel.TextSize = 10
-statusLabel.TextXAlignment = Enum.TextXAlignment.Left; statusLabel.Parent = frame
+statusLabel.Size = UDim2.new(1, -8, 0, 18)
+statusLabel.Position = UDim2.new(0, 4, 0, 80)
+statusLabel.BackgroundTransparency = 1
+statusLabel.Text = "Ready (" .. #events .. " notes)"
+statusLabel.TextColor3 = DIM
+statusLabel.Font = Enum.Font.Gotham
+statusLabel.TextSize = 10
+statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+statusLabel.Parent = frame
 
--- Mobile controls
-local mobileDivider = Instance.new("Frame")
-mobileDivider.Size = UDim2.new(1, -16, 0, 2); mobileDivider.Position = UDim2.new(0, 8, 0, 196)
-mobileDivider.BackgroundColor3 = RED; mobileDivider.BorderSizePixel = 0; mobileDivider.Parent = frame
+local divider = Instance.new("Frame")
+divider.Size = UDim2.new(1, -8, 0, 2)
+divider.Position = UDim2.new(0, 4, 0, 102)
+divider.BackgroundColor3 = RED
+divider.BorderSizePixel = 0
+divider.Parent = frame
 
-local mobileTitle = Instance.new("TextLabel")
-mobileTitle.Size = UDim2.new(1, -16, 0, 18); mobileTitle.Position = UDim2.new(0, 8, 0, 204)
-mobileTitle.BackgroundTransparency = 1; mobileTitle.Text = "📱 Quick Actions"
-mobileTitle.TextColor3 = WHITE; mobileTitle.Font = Enum.Font.GothamBold; mobileTitle.TextSize = 11
-mobileTitle.TextXAlignment = Enum.TextXAlignment.Left; mobileTitle.Parent = frame
+local walkLabel = Instance.new("TextLabel")
+walkLabel.Size = UDim2.new(1, -8, 0, 16)
+walkLabel.Position = UDim2.new(0, 4, 0, 108)
+walkLabel.BackgroundTransparency = 1
+walkLabel.Text = "Quick Actions · Walk Speed: 16"
+walkLabel.TextColor3 = WHITE
+walkLabel.Font = Enum.Font.GothamBold
+walkLabel.TextSize = 11
+walkLabel.TextXAlignment = Enum.TextXAlignment.Left
+walkLabel.Parent = frame
 
-local jumpBtn = Instance.new("TextButton")
-jumpBtn.Size = UDim2.new(1, -16, 0, 40); jumpBtn.Position = UDim2.new(0, 8, 0, 226)
-jumpBtn.BackgroundColor3 = CARD; jumpBtn.Text = "⬆️ JUMP"; jumpBtn.TextColor3 = WHITE
-jumpBtn.Font = Enum.Font.GothamBold; jumpBtn.TextSize = 14; jumpBtn.Active = true; jumpBtn.BorderSizePixel = 0; jumpBtn.Parent = frame
-local jc = Instance.new("UICorner"); jc.CornerRadius = UDim.new(0, 8); jc.Parent = jumpBtn
-local js = Instance.new("UIStroke"); js.Color = RED; js.Thickness = 1.5; js.Transparency = 0.3; js.Parent = jumpBtn
+local jumpBtn = mkBtn(UDim2.new(0, 4, 0, 130), UDim2.new(0.30, -4, 0, 34), "JUMP")
+local slowerBtn = mkBtn(UDim2.new(0.30, 2, 0, 130), UDim2.new(0.20, -6, 0, 34), "-")
+local fasterBtn = mkBtn(UDim2.new(0.50, 0, 0, 130), UDim2.new(0.20, -6, 0, 34), "+")
+local resetBtn = mkBtn(UDim2.new(0.70, 0, 0, 130), UDim2.new(0.30, -4, 0, 34), "Reset")
 
-local walkSpeed = 16
-local walkSpeedLabel = Instance.new("TextLabel")
-walkSpeedLabel.Size = UDim2.new(0.4, -4, 0, 30); walkSpeedLabel.Position = UDim2.new(0, 8, 0, 274)
-walkSpeedLabel.BackgroundTransparency = 1; walkSpeedLabel.Text = "🚶 16"
-walkSpeedLabel.TextColor3 = WHITE; walkSpeedLabel.Font = Enum.Font.GothamBold; walkSpeedLabel.TextSize = 12; walkSpeedLabel.Parent = frame
-
-local slowerBtn = Instance.new("TextButton")
-slowerBtn.Size = UDim2.new(0.28, -2, 0, 30); slowerBtn.Position = UDim2.new(0.4, 0, 0, 274)
-slowerBtn.BackgroundColor3 = CARD; slowerBtn.Text = "−"; slowerBtn.TextColor3 = WHITE
-slowerBtn.Font = Enum.Font.GothamBold; slowerBtn.TextSize = 14; slowerBtn.Active = true; slowerBtn.BorderSizePixel = 0; slowerBtn.Parent = frame
-local slc = Instance.new("UICorner"); slc.CornerRadius = UDim.new(0, 6); slc.Parent = slowerBtn
-local sls = Instance.new("UIStroke"); sls.Color = RED; sls.Thickness = 1; sls.Transparency = 0.4; sls.Parent = slowerBtn
-
-local fasterBtn = Instance.new("TextButton")
-fasterBtn.Size = UDim2.new(0.28, -2, 0, 30); fasterBtn.Position = UDim2.new(0.72, 0, 0, 274)
-fasterBtn.BackgroundColor3 = CARD; fasterBtn.Text = "+"; fasterBtn.TextColor3 = WHITE
-fasterBtn.Font = Enum.Font.GothamBold; fasterBtn.TextSize = 14; fasterBtn.Active = true; fasterBtn.BorderSizePixel = 0; fasterBtn.Parent = frame
-local fbc = Instance.new("UICorner"); fbc.CornerRadius = UDim.new(0, 6); fbc.Parent = fasterBtn
-local fbs = Instance.new("UIStroke"); fbs.Color = RED; fbs.Thickness = 1; fbs.Transparency = 0.4; fbs.Parent = fasterBtn
-
-local resetBtn = Instance.new("TextButton")
-resetBtn.Size = UDim2.new(1, -16, 0, 34); resetBtn.Position = UDim2.new(0, 8, 0, 314)
-resetBtn.BackgroundColor3 = CARD; resetBtn.Text = "🔄 Reset Walk Speed"; resetBtn.TextColor3 = WHITE
-resetBtn.Font = Enum.Font.GothamBold; resetBtn.TextSize = 12; resetBtn.Active = true; resetBtn.BorderSizePixel = 0; resetBtn.Parent = frame
-local rbc = Instance.new("UICorner"); rbc.CornerRadius = UDim.new(0, 8); rbc.Parent = resetBtn
-local rbs = Instance.new("UIStroke"); rbs.Color = RED; rbs.Thickness = 1; rbs.Transparency = 0.4; rbs.Parent = resetBtn
-
--- ========== ACTIONS ==========
 playBtn.Activated:Connect(function()
     if playing then return end
-    statusLabel.Text = "▶ Playing: " .. songs[currentSong].name
+    statusLabel.Text = "Playing: " .. songs[currentSong].name
     task.spawn(play)
 end)
 
 stopBtn.Activated:Connect(function()
     playing = false; paused = false
-    statusLabel.Text = "⏹ Stopped"
-    pauseBtn.Text = "⏸ Pause"
+    statusLabel.Text = "Stopped"
+    pauseBtn.Text = "Pause"
+    pauseBtn.BackgroundColor3 = CARD
 end)
 
 pauseBtn.Activated:Connect(function()
     if not playing then return end
     paused = not paused
     if paused then
-        pauseBtn.Text = "▶ Resume"
+        pauseBtn.Text = "Resume"
         pauseBtn.BackgroundColor3 = RED
-        statusLabel.Text = "⏸ Paused"
+        statusLabel.Text = "Paused"
     else
-        pauseBtn.Text = "⏸ Pause"
+        pauseBtn.Text = "Pause"
         pauseBtn.BackgroundColor3 = CARD
-        statusLabel.Text = "▶ Playing: " .. songs[currentSong].name
+        statusLabel.Text = "Playing: " .. songs[currentSong].name
     end
 end)
 
@@ -1114,26 +1067,30 @@ jumpBtn.Activated:Connect(function()
     if h then h:ChangeState(Enum.HumanoidStateType.Jumping) end
 end)
 
+local walkSpeed = 16
 local function applyWalkSpeed()
     local c = Players.LocalPlayer.Character
     local h = c and c:FindFirstChildOfClass("Humanoid")
     if h then h.WalkSpeed = walkSpeed end
-    walkSpeedLabel.Text = "🚶 " .. walkSpeed
+    walkLabel.Text = "Quick Actions · Walk Speed: " .. walkSpeed
 end
 
 slowerBtn.Activated:Connect(function()
     walkSpeed = math.max(walkSpeed - 8, 8)
     applyWalkSpeed()
 end)
-
 fasterBtn.Activated:Connect(function()
     walkSpeed = math.min(walkSpeed + 8, 200)
     applyWalkSpeed()
 end)
-
 resetBtn.Activated:Connect(function()
     walkSpeed = 16
     applyWalkSpeed()
 end)
 
-print("🎹 Piano loaded")
+hub.cleanups[#hub.cleanups + 1] = function()
+    playing = false
+    paused = false
+end
+
+print("Piano loaded")
