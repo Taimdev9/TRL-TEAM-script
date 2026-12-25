@@ -1,23 +1,30 @@
+-- Universal — TRL Hub v4.0 embedded
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 
-local player = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
+local hub = _G.TRLHub
+if not hub or not hub.content then
+    warn("[TRL Hub] Universal requires TRL Hub v4.0"); return
+end
 
+local player = Players.LocalPlayer
 local RED = Color3.fromRGB(255, 20, 60)
 local BG = Color3.fromRGB(8, 8, 10)
 local CARD = Color3.fromRGB(15, 15, 18)
 local WHITE = Color3.fromRGB(255, 255, 255)
-
-if playerGui:FindFirstChild("TRLUniversal") then playerGui.TRLUniversal:Destroy() end
+local DIM = Color3.fromRGB(180, 180, 190)
 
 local state = { infJump = false, antiAfk = false, esp = false, fly = false,
-    flyBV = nil, flyConn = nil, espHighlights = {}, antiAfkConn = nil }
+    flyBV = nil, flyConn = nil, espHighlights = {}, antiAfkConn = nil,
+    speedIdx = 1, jumpIdx = 1 }
+
+local speeds = {16, 32, 64, 100, 150, 200}
+local jumps = {50, 100, 150, 200, 300}
 
 local function getHum() return player.Character and player.Character:FindFirstChildOfClass("Humanoid") end
 
-UIS.JumpRequest:Connect(function()
+local jumpConn = UIS.JumpRequest:Connect(function()
     if state.infJump then local h = getHum(); if h then h:ChangeState(Enum.HumanoidStateType.Jumping) end end
 end)
 
@@ -47,8 +54,8 @@ local function applyEsp()
     end
 end
 
-Players.PlayerAdded:Connect(function() task.wait(1); if state.esp then applyEsp() end end)
-Players.PlayerRemoving:Connect(function(p)
+local addedConn = Players.PlayerAdded:Connect(function() task.wait(1); if state.esp then applyEsp() end end)
+local removeConn = Players.PlayerRemoving:Connect(function(p)
     if state.espHighlights[p] then state.espHighlights[p]:Destroy(); state.espHighlights[p] = nil end
 end)
 
@@ -75,88 +82,86 @@ local function stopFly()
     if state.flyConn then state.flyConn:Disconnect(); state.flyConn = nil end
 end
 
-local gui = Instance.new("ScreenGui")
-gui.Name = "TRLUniversal"; gui.ResetOnSpawn = false; gui.IgnoreGuiInset = true; gui.DisplayOrder = 999999; gui.Parent = playerGui
-
 local frame = Instance.new("Frame")
-frame.Size = UDim2.new(0, 230, 0, 340); frame.Position = UDim2.new(0.5, -115, 0.5, -170)
-frame.BackgroundColor3 = BG; frame.BorderSizePixel = 0; frame.Active = true; frame.Draggable = true; frame.Parent = gui
-local corner = Instance.new("UICorner"); corner.CornerRadius = UDim.new(0, 14); corner.Parent = frame
-local stroke = Instance.new("UIStroke"); stroke.Color = RED; stroke.Thickness = 1.5; stroke.Transparency = 0.2; stroke.Parent = frame
-local glow = Instance.new("UIStroke"); glow.Color = Color3.fromRGB(255, 80, 120); glow.Thickness = 5; glow.Transparency = 0.85; glow.Parent = frame
+frame.Size = UDim2.new(1, 0, 1, 0)
+frame.BackgroundColor3 = BG
+frame.BorderSizePixel = 0
+frame.Parent = hub.content
 
-local header = Instance.new("Frame")
-header.Size = UDim2.new(1, 0, 0, 36); header.BackgroundColor3 = CARD; header.BorderSizePixel = 0; header.Parent = frame
-local hc = Instance.new("UICorner"); hc.CornerRadius = UDim.new(0, 14); hc.Parent = header
-local hcover = Instance.new("Frame"); hcover.Size = UDim2.new(1, 0, 0, 12); hcover.Position = UDim2.new(0, 0, 1, -12); hcover.BackgroundColor3 = CARD; hcover.BorderSizePixel = 0; hcover.Parent = header
+local container = Instance.new("Frame")
+container.Size = UDim2.new(1, -8, 0, 96)
+container.Position = UDim2.new(0, 4, 0, 6)
+container.BackgroundTransparency = 1
+container.Parent = frame
 
-local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -46, 1, 0); title.Position = UDim2.new(0, 12, 0, 0); title.BackgroundTransparency = 1
-title.Text = "⚡ Universal"; title.TextColor3 = WHITE; title.Font = Enum.Font.GothamBold; title.TextSize = 13; title.TextXAlignment = Enum.TextXAlignment.Left; title.Parent = header
+local grid = Instance.new("UIGridLayout")
+grid.CellSize = UDim2.new(0.25, -5, 0, 44)
+grid.CellPadding = UDim2.new(0, 6, 0, 6)
+grid.SortOrder = Enum.SortOrder.LayoutOrder
+grid.Parent = container
 
-local closeBtn = Instance.new("TextButton")
-closeBtn.Size = UDim2.new(0, 24, 0, 24); closeBtn.Position = UDim2.new(1, -30, 0.5, -12)
-closeBtn.BackgroundColor3 = RED; closeBtn.Text = "×"; closeBtn.TextColor3 = WHITE; closeBtn.Font = Enum.Font.GothamBold; closeBtn.TextSize = 14; closeBtn.Active = true; closeBtn.BorderSizePixel = 0; closeBtn.Parent = header
-local cbc = Instance.new("UICorner"); cbc.CornerRadius = UDim.new(0, 6); cbc.Parent = closeBtn
-closeBtn.Activated:Connect(function() stopFly(); stopAntiAfk(); clearEsp(); gui:Destroy() end)
-
-local function makeBtn(i, text)
+local function mkBtn(i, txt)
     local b = Instance.new("TextButton")
-    b.Size = UDim2.new(1, -16, 0, 34); b.Position = UDim2.new(0, 8, 0, 44 + (i-1)*38)
-    b.BackgroundColor3 = CARD; b.Text = text; b.TextColor3 = WHITE; b.Font = Enum.Font.GothamBold; b.TextSize = 13; b.Active = true; b.BorderSizePixel = 0; b.Parent = frame
+    b.LayoutOrder = i
+    b.BackgroundColor3 = CARD
+    b.Text = txt
+    b.TextColor3 = WHITE
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 12
+    b.Active = true
+    b.BorderSizePixel = 0
+    b.Parent = container
     local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 8); c.Parent = b
-    local s = Instance.new("UIStroke"); s.Color = RED; s.Thickness = 1; s.Transparency = 0.5; s.Parent = b
+    local s = Instance.new("UIStroke"); s.Color = RED; s.Thickness = 1.2; s.Transparency = 0.4; s.Parent = b
     return b
 end
 
-local speedBtn = makeBtn(1, "⚡ Speed: 16")
-local speeds = {16, 32, 64, 100, 150, 200}; local sIdx = 1
+local speedBtn = mkBtn(1, "Speed: 16")
 speedBtn.Activated:Connect(function()
-    sIdx = sIdx % #speeds + 1; local h = getHum()
-    if h then h.WalkSpeed = speeds[sIdx] end
-    speedBtn.Text = "⚡ Speed: " .. speeds[sIdx]
+    state.speedIdx = state.speedIdx % #speeds + 1
+    local h = getHum(); if h then h.WalkSpeed = speeds[state.speedIdx] end
+    speedBtn.Text = "Speed: " .. speeds[state.speedIdx]
 end)
 
-local jumpBtn = makeBtn(2, "🦘 Jump: 50")
-local jumps = {50, 100, 150, 200, 300}; local jIdx = 1
+local jumpBtn = mkBtn(2, "Jump: 50")
 jumpBtn.Activated:Connect(function()
-    jIdx = jIdx % #jumps + 1; local h = getHum()
-    if h then h.UseJumpPower = true; h.JumpPower = jumps[jIdx] end
-    jumpBtn.Text = "🦘 Jump: " .. jumps[jIdx]
+    state.jumpIdx = state.jumpIdx % #jumps + 1
+    local h = getHum(); if h then h.UseJumpPower = true; h.JumpPower = jumps[state.jumpIdx] end
+    jumpBtn.Text = "Jump: " .. jumps[state.jumpIdx]
 end)
 
-local infBtn = makeBtn(3, "♾️ InfJump: OFF")
+local infBtn = mkBtn(3, "InfJump: OFF")
 infBtn.Activated:Connect(function()
     state.infJump = not state.infJump
-    infBtn.Text = "♾️ InfJump: " .. (state.infJump and "ON" or "OFF")
+    infBtn.Text = "InfJump: " .. (state.infJump and "ON" or "OFF")
     infBtn.BackgroundColor3 = state.infJump and RED or CARD
 end)
 
-local flyBtn = makeBtn(4, "🕊️ Fly: OFF")
+local flyBtn = mkBtn(4, "Fly: OFF")
 flyBtn.Activated:Connect(function()
     state.fly = not state.fly
-    flyBtn.Text = "🕊️ Fly: " .. (state.fly and "ON" or "OFF")
+    flyBtn.Text = "Fly: " .. (state.fly and "ON" or "OFF")
     flyBtn.BackgroundColor3 = state.fly and RED or CARD
     if state.fly then startFly() else stopFly() end
 end)
 
-local espBtn = makeBtn(5, "👁️ ESP: OFF")
+local espBtn = mkBtn(5, "ESP: OFF")
 espBtn.Activated:Connect(function()
     state.esp = not state.esp
-    espBtn.Text = "👁️ ESP: " .. (state.esp and "ON" or "OFF")
+    espBtn.Text = "ESP: " .. (state.esp and "ON" or "OFF")
     espBtn.BackgroundColor3 = state.esp and RED or CARD
     applyEsp()
 end)
 
-local afkBtn = makeBtn(6, "💤 Anti-AFK: OFF")
+local afkBtn = mkBtn(6, "Anti-AFK: OFF")
 afkBtn.Activated:Connect(function()
     state.antiAfk = not state.antiAfk
-    afkBtn.Text = "💤 Anti-AFK: " .. (state.antiAfk and "ON" or "OFF")
+    afkBtn.Text = "Anti-AFK: " .. (state.antiAfk and "ON" or "OFF")
     afkBtn.BackgroundColor3 = state.antiAfk and RED or CARD
     if state.antiAfk then startAntiAfk() else stopAntiAfk() end
 end)
 
-local tpBtn = makeBtn(7, "🎯 TP to Nearest")
+local tpBtn = mkBtn(7, "TP to Nearest")
 tpBtn.Activated:Connect(function()
     local nearest, nearestDist = nil, math.huge
     local myChar = player.Character; if not myChar then return end
@@ -173,4 +178,22 @@ tpBtn.Activated:Connect(function()
     if nearest then myHrp.CFrame = nearest.CFrame * CFrame.new(0, 0, 3) end
 end)
 
-print("⚡ Universal loaded")
+local info = Instance.new("TextLabel")
+info.Size = UDim2.new(1, -8, 0, 18)
+info.Position = UDim2.new(0, 4, 0, 108)
+info.BackgroundTransparency = 1
+info.Text = "Works on most games · Use alt account"
+info.TextColor3 = DIM
+info.Font = Enum.Font.Gotham
+info.TextSize = 10
+info.TextAlignment = Enum.TextAlignment.Center
+info.Parent = frame
+
+hub.cleanups[#hub.cleanups + 1] = function()
+    stopFly(); stopAntiAfk(); clearEsp()
+    if jumpConn then jumpConn:Disconnect() end
+    if addedConn then addedConn:Disconnect() end
+    if removeConn then removeConn:Disconnect() end
+end
+
+print("Universal loaded")
