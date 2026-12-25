@@ -1,54 +1,100 @@
-local playerGui = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+-- HUD Tools — TRL Hub v4.0 embedded
 local RunService = game:GetService("RunService")
+
+local hub = _G.TRLHub
+if not hub or not hub.content then
+    warn("[TRL Hub] HUD requires TRL Hub v4.0"); return
+end
 
 local RED = Color3.fromRGB(255, 20, 60)
 local BG = Color3.fromRGB(8, 8, 10)
+local CARD = Color3.fromRGB(15, 15, 18)
 local WHITE = Color3.fromRGB(255, 255, 255)
-
-if playerGui:FindFirstChild("TRLHud") then playerGui.TRLHud:Destroy() end
-
-local gui = Instance.new("ScreenGui")
-gui.Name = "TRLHud"; gui.ResetOnSpawn = false; gui.IgnoreGuiInset = true; gui.DisplayOrder = 999999; gui.Parent = playerGui
+local DIM = Color3.fromRGB(180, 180, 190)
 
 local frame = Instance.new("Frame")
-frame.Size = UDim2.new(0, 180, 0, 94); frame.Position = UDim2.new(1, -190, 0, 10)
-frame.BackgroundColor3 = BG; frame.BorderSizePixel = 0; frame.Active = true; frame.Draggable = true; frame.Parent = gui
-local corner = Instance.new("UICorner"); corner.CornerRadius = UDim.new(0, 10); corner.Parent = frame
-local stroke = Instance.new("UIStroke"); stroke.Color = RED; stroke.Thickness = 1.5; stroke.Transparency = 0.3; stroke.Parent = frame
+frame.Size = UDim2.new(1, 0, 1, 0)
+frame.BackgroundColor3 = BG
+frame.BorderSizePixel = 0
+frame.Parent = hub.content
 
-local fpsLabel = Instance.new("TextLabel")
-fpsLabel.Size = UDim2.new(1, -20, 0, 22); fpsLabel.Position = UDim2.new(0, 10, 0, 8)
-fpsLabel.BackgroundTransparency = 1; fpsLabel.Text = "FPS: --"; fpsLabel.TextColor3 = WHITE
-fpsLabel.Font = Enum.Font.GothamBold; fpsLabel.TextSize = 13; fpsLabel.TextXAlignment = Enum.TextXAlignment.Left; fpsLabel.Parent = frame
+local function makeCard(pos, title)
+    local c = Instance.new("Frame")
+    c.Size = UDim2.new(0.33, -6, 0, 130)
+    c.Position = pos
+    c.BackgroundColor3 = CARD
+    c.BorderSizePixel = 0
+    c.Parent = frame
+    local cr = Instance.new("UICorner"); cr.CornerRadius = UDim.new(0, 12); cr.Parent = c
+    local st = Instance.new("UIStroke"); st.Color = RED; st.Thickness = 1.5; st.Transparency = 0.4; st.Parent = c
 
-local pingLabel = Instance.new("TextLabel")
-pingLabel.Size = UDim2.new(1, -20, 0, 22); pingLabel.Position = UDim2.new(0, 10, 0, 32)
-pingLabel.BackgroundTransparency = 1; pingLabel.Text = "Ping: --"; pingLabel.TextColor3 = WHITE
-pingLabel.Font = Enum.Font.GothamBold; pingLabel.TextSize = 13; pingLabel.TextXAlignment = Enum.TextXAlignment.Left; pingLabel.Parent = frame
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, -8, 0, 18)
+    lbl.Position = UDim2.new(0, 4, 0, 8)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = title
+    lbl.TextColor3 = DIM
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextSize = 11
+    lbl.TextXAlignment = Enum.TextXAlignment.Center
+    lbl.Parent = c
 
-local playersLabel = Instance.new("TextLabel")
-playersLabel.Size = UDim2.new(1, -20, 0, 22); playersLabel.Position = UDim2.new(0, 10, 0, 56)
-playersLabel.BackgroundTransparency = 1; playersLabel.Text = "Players: --"; playersLabel.TextColor3 = WHITE
-playersLabel.Font = Enum.Font.GothamBold; playersLabel.TextSize = 13; playersLabel.TextXAlignment = Enum.TextXAlignment.Left; playersLabel.Parent = frame
+    local val = Instance.new("TextLabel")
+    val.Size = UDim2.new(1, -8, 0, 80)
+    val.Position = UDim2.new(0, 4, 0, 30)
+    val.BackgroundTransparency = 1
+    val.Text = "--"
+    val.TextColor3 = WHITE
+    val.Font = Enum.Font.GothamBold
+    val.TextSize = 44
+    val.TextXAlignment = Enum.TextXAlignment.Center
+    val.Parent = c
 
-local fps = 0
+    return val
+end
+
+local fpsVal = makeCard(UDim2.new(0, 4, 0, 30), "FPS")
+local pingVal = makeCard(UDim2.new(0.33, 2, 0, 30), "PING")
+local playersVal = makeCard(UDim2.new(0.66, 0, 0, 30), "PLAYERS")
+
+local info = Instance.new("TextLabel")
+info.Size = UDim2.new(1, -8, 0, 18)
+info.Position = UDim2.new(0, 4, 0, 172)
+info.BackgroundTransparency = 1
+info.Text = "Live server stats"
+info.TextColor3 = DIM
+info.Font = Enum.Font.Gotham
+info.TextSize = 10
+info.TextAlignment = Enum.TextAlignment.Center
+info.Parent = frame
+
 local frameCount = 0
 local lastTime = tick()
+local lastStats = 0
 
-RunService.RenderStepped:Connect(function()
+local conn = RunService.RenderStepped:Connect(function()
+    if not frame.Parent then return end
     frameCount = frameCount + 1
     local now = tick()
     if now - lastTime >= 1 then
-        fps = frameCount / (now - lastTime)
+        local fps = math.floor(frameCount / (now - lastTime))
         frameCount = 0
         lastTime = now
-        fpsLabel.Text = "FPS: " .. math.floor(fps)
-        local ok, ping = pcall(function()
-            return math.floor(game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue())
-        end)
-        pingLabel.Text = "Ping: " .. (ok and ping or "--") .. "ms"
-        playersLabel.Text = "Players: " .. #game:GetService("Players"):GetPlayers()
+        fpsVal.Text = tostring(fps)
+
+        if now - lastStats >= 1 then
+            lastStats = now
+            local ok, ping = pcall(function()
+                return math.floor(game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue())
+            end)
+            pingVal.Text = ok and (tostring(ping) .. "ms") or "--"
+            playersVal.Text = tostring(#game:GetService("Players"):GetPlayers())
+        end
     end
 end)
 
-print("📊 HUD Tools loaded")
+hub.cleanups[#hub.cleanups + 1] = function()
+    if conn then conn:Disconnect() end
+end
+
+print("HUD Tools loaded")
