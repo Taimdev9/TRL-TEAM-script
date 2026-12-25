@@ -1,16 +1,19 @@
+-- Obby Helper — TRL Hub v4.0 embedded
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 
-local player = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
+local hub = _G.TRLHub
+if not hub or not hub.content then
+    warn("[TRL Hub] Obby requires TRL Hub v4.0"); return
+end
 
+local player = Players.LocalPlayer
 local RED = Color3.fromRGB(255, 20, 60)
 local BG = Color3.fromRGB(8, 8, 10)
 local CARD = Color3.fromRGB(15, 15, 18)
 local WHITE = Color3.fromRGB(255, 255, 255)
-
-if playerGui:FindFirstChild("TRLObby") then playerGui.TRLObby:Destroy() end
+local DIM = Color3.fromRGB(180, 180, 190)
 
 local state = { speedIdx = 1, jumpIdx = 1, infJump = false, noclip = false, fly = false,
     flyBV = nil, flyConn = nil, noclipConn = nil, savedPos = nil }
@@ -21,7 +24,7 @@ local function getHum() return player.Character and player.Character:FindFirstCh
 local function applySpeed() local h = getHum(); if h then h.WalkSpeed = speedLevels[state.speedIdx] end end
 local function applyJump() local h = getHum(); if h then h.UseJumpPower = true; h.JumpPower = jumpLevels[state.jumpIdx] end end
 
-UIS.JumpRequest:Connect(function()
+local jumpConn = UIS.JumpRequest:Connect(function()
     if state.infJump then local h = getHum(); if h then h:ChangeState(Enum.HumanoidStateType.Jumping) end end
 end)
 
@@ -59,95 +62,111 @@ local function stopFly()
     if state.flyConn then state.flyConn:Disconnect(); state.flyConn = nil end
 end
 
-local gui = Instance.new("ScreenGui")
-gui.Name = "TRLObby"; gui.ResetOnSpawn = false; gui.IgnoreGuiInset = true; gui.DisplayOrder = 999999; gui.Parent = playerGui
-
 local frame = Instance.new("Frame")
-frame.Size = UDim2.new(0, 220, 0, 340); frame.Position = UDim2.new(0.5, -110, 0.5, -170)
-frame.BackgroundColor3 = BG; frame.BorderSizePixel = 0; frame.Active = true; frame.Draggable = true; frame.Parent = gui
-local corner = Instance.new("UICorner"); corner.CornerRadius = UDim.new(0, 14); corner.Parent = frame
-local stroke = Instance.new("UIStroke"); stroke.Color = RED; stroke.Thickness = 1.5; stroke.Transparency = 0.2; stroke.Parent = frame
-local glow = Instance.new("UIStroke"); glow.Color = Color3.fromRGB(255, 80, 120); glow.Thickness = 5; glow.Transparency = 0.85; glow.Parent = frame
+frame.Size = UDim2.new(1, 0, 1, 0)
+frame.BackgroundColor3 = BG
+frame.BorderSizePixel = 0
+frame.Parent = hub.content
 
-local header = Instance.new("Frame")
-header.Size = UDim2.new(1, 0, 0, 36); header.BackgroundColor3 = CARD; header.BorderSizePixel = 0; header.Parent = frame
-local hc = Instance.new("UICorner"); hc.CornerRadius = UDim.new(0, 14); hc.Parent = header
-local hcover = Instance.new("Frame"); hcover.Size = UDim2.new(1, 0, 0, 12); hcover.Position = UDim2.new(0, 0, 1, -12); hcover.BackgroundColor3 = CARD; hcover.BorderSizePixel = 0; hcover.Parent = header
+local container = Instance.new("Frame")
+container.Size = UDim2.new(1, -8, 0, 96)
+container.Position = UDim2.new(0, 4, 0, 6)
+container.BackgroundTransparency = 1
+container.Parent = frame
 
-local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -46, 1, 0); title.Position = UDim2.new(0, 12, 0, 0); title.BackgroundTransparency = 1
-title.Text = "🏃 Obby Helper"; title.TextColor3 = WHITE; title.Font = Enum.Font.GothamBold; title.TextSize = 13; title.TextXAlignment = Enum.TextXAlignment.Left; title.Parent = header
+local grid = Instance.new("UIGridLayout")
+grid.CellSize = UDim2.new(0.25, -5, 0, 44)
+grid.CellPadding = UDim2.new(0, 6, 0, 6)
+grid.SortOrder = Enum.SortOrder.LayoutOrder
+grid.Parent = container
 
-local closeBtn = Instance.new("TextButton")
-closeBtn.Size = UDim2.new(0, 24, 0, 24); closeBtn.Position = UDim2.new(1, -30, 0.5, -12)
-closeBtn.BackgroundColor3 = RED; closeBtn.Text = "×"; closeBtn.TextColor3 = WHITE; closeBtn.Font = Enum.Font.GothamBold; closeBtn.TextSize = 14; closeBtn.Active = true; closeBtn.BorderSizePixel = 0; closeBtn.Parent = header
-local cbc = Instance.new("UICorner"); cbc.CornerRadius = UDim.new(0, 6); cbc.Parent = closeBtn
-closeBtn.Activated:Connect(function() stopFly(); stopNoclip(); gui:Destroy() end)
-
-local function makeBtn(i, text)
+local function mkBtn(i, txt)
     local b = Instance.new("TextButton")
-    b.Size = UDim2.new(1, -16, 0, 34); b.Position = UDim2.new(0, 8, 0, 44 + (i-1)*38)
-    b.BackgroundColor3 = CARD; b.Text = text; b.TextColor3 = WHITE; b.Font = Enum.Font.GothamBold; b.TextSize = 13; b.Active = true; b.BorderSizePixel = 0; b.Parent = frame
+    b.LayoutOrder = i
+    b.BackgroundColor3 = CARD
+    b.Text = txt
+    b.TextColor3 = WHITE
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 12
+    b.Active = true
+    b.BorderSizePixel = 0
+    b.Parent = container
     local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 8); c.Parent = b
-    local s = Instance.new("UIStroke"); s.Color = RED; s.Thickness = 1; s.Transparency = 0.5; s.Parent = b
+    local s = Instance.new("UIStroke"); s.Color = RED; s.Thickness = 1.2; s.Transparency = 0.4; s.Parent = b
     return b
 end
 
-local speedBtn = makeBtn(1, "⚡ Speed: 16")
+local speedBtn = mkBtn(1, "Speed: 16")
 speedBtn.Activated:Connect(function()
     state.speedIdx = state.speedIdx % #speedLevels + 1
-    speedBtn.Text = "⚡ Speed: " .. speedLevels[state.speedIdx]; applySpeed()
+    speedBtn.Text = "Speed: " .. speedLevels[state.speedIdx]; applySpeed()
 end)
 
-local jumpBtn = makeBtn(2, "🦘 Jump: 50")
+local jumpBtn = mkBtn(2, "Jump: 50")
 jumpBtn.Activated:Connect(function()
     state.jumpIdx = state.jumpIdx % #jumpLevels + 1
-    jumpBtn.Text = "🦘 Jump: " .. jumpLevels[state.jumpIdx]; applyJump()
+    jumpBtn.Text = "Jump: " .. jumpLevels[state.jumpIdx]; applyJump()
 end)
 
-local infBtn = makeBtn(3, "♾️ InfJump: OFF")
+local infBtn = mkBtn(3, "InfJump: OFF")
 infBtn.Activated:Connect(function()
     state.infJump = not state.infJump
-    infBtn.Text = "♾️ InfJump: " .. (state.infJump and "ON" or "OFF")
+    infBtn.Text = "InfJump: " .. (state.infJump and "ON" or "OFF")
     infBtn.BackgroundColor3 = state.infJump and RED or CARD
 end)
 
-local noclipBtn = makeBtn(4, "👻 Noclip: OFF")
+local noclipBtn = mkBtn(4, "Noclip: OFF")
 noclipBtn.Activated:Connect(function()
     state.noclip = not state.noclip
-    noclipBtn.Text = "👻 Noclip: " .. (state.noclip and "ON" or "OFF")
+    noclipBtn.Text = "Noclip: " .. (state.noclip and "ON" or "OFF")
     noclipBtn.BackgroundColor3 = state.noclip and RED or CARD
     if state.noclip then startNoclip() else stopNoclip() end
 end)
 
-local flyBtn = makeBtn(5, "🕊️ Fly: OFF")
+local flyBtn = mkBtn(5, "Fly: OFF")
 flyBtn.Activated:Connect(function()
     state.fly = not state.fly
-    flyBtn.Text = "🕊️ Fly: " .. (state.fly and "ON" or "OFF")
+    flyBtn.Text = "Fly: " .. (state.fly and "ON" or "OFF")
     flyBtn.BackgroundColor3 = state.fly and RED or CARD
     if state.fly then startFly() else stopFly() end
 end)
 
-local saveBtn = makeBtn(6, "💾 Save Pos")
+local saveBtn = mkBtn(6, "Save Pos")
 saveBtn.Activated:Connect(function()
     local c = player.Character; local hrp = c and c:FindFirstChild("HumanoidRootPart"); if not hrp then return end
-    state.savedPos = hrp.CFrame; saveBtn.Text = "💾 Saved ✓"
-    task.delay(1, function() saveBtn.Text = "💾 Save Pos" end)
+    state.savedPos = hrp.CFrame; saveBtn.Text = "Saved"
+    task.delay(1, function() saveBtn.Text = "Save Pos" end)
 end)
 
-local tpBtn = makeBtn(7, "📍 Teleport")
+local tpBtn = mkBtn(7, "Teleport")
 tpBtn.Activated:Connect(function()
     if not state.savedPos then return end
     local c = player.Character; local hrp = c and c:FindFirstChild("HumanoidRootPart"); if not hrp then return end
-    hrp.CFrame = state.savedPos; tpBtn.Text = "📍 Done ✓"
-    task.delay(1, function() tpBtn.Text = "📍 Teleport" end)
+    hrp.CFrame = state.savedPos; tpBtn.Text = "Done"
+    task.delay(1, function() tpBtn.Text = "Teleport" end)
 end)
+
+local info = Instance.new("TextLabel")
+info.Size = UDim2.new(1, -8, 0, 18)
+info.Position = UDim2.new(0, 4, 0, 108)
+info.BackgroundTransparency = 1
+info.Text = "Fly: W/A/S/D move · Space up · Ctrl down"
+info.TextColor3 = DIM
+info.Font = Enum.Font.Gotham
+info.TextSize = 10
+info.TextAlignment = Enum.TextAlignment.Center
+info.Parent = frame
 
 player.CharacterAdded:Connect(function()
     task.wait(0.5)
     if state.speedIdx > 1 then applySpeed() end
     if state.jumpIdx > 1 then applyJump() end
-    if state.fly then stopFly(); state.fly = false; flyBtn.Text = "🕊️ Fly: OFF"; flyBtn.BackgroundColor3 = CARD end
+    if state.fly then stopFly(); state.fly = false; flyBtn.Text = "Fly: OFF"; flyBtn.BackgroundColor3 = CARD end
 end)
 
-print("🏃 Obby Helper loaded")
+hub.cleanups[#hub.cleanups + 1] = function()
+    stopFly(); stopNoclip()
+    if jumpConn then jumpConn:Disconnect() end
+end
+
+print("Obby Helper loaded")
